@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bilan journées et dépenses</title>
+<meta name="claude:search" content="Application de suivi et de bilan pour entreprise : saisie des journées de travail (heures, congés, absences) et des frais par catégorie avec TVA, totaux par employé et par mois, impression en PDF. Permet de contrôler les dépenses et le temps de travail de l'équipe.">
+<script>
+(function () {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#2563eb"/><rect x="112" y="280" width="64" height="120" rx="12" fill="#fff"/><rect x="224" y="200" width="64" height="200" rx="12" fill="#fff"/><rect x="336" y="120" width="64" height="280" rx="12" fill="#fff"/></svg>';
+  const icone = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  const manifest = {
+    name: 'Bilan journées et dépenses',
+    short_name: 'Bilan',
+    start_url: location.href,
+    display: 'standalone',
+    background_color: '#f4f5f7',
+    theme_color: '#2563eb',
+    lang: 'fr',
+    icons: [{ src: icone, sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }]
+  };
+  const ajouter = (rel, href, type) => {
+    const l = document.createElement('link');
+    l.rel = rel; l.href = href;
+    if (type) l.type = type;
+    document.head.appendChild(l);
+  };
+  ajouter('icon', icone, 'image/svg+xml');
+  ajouter('apple-touch-icon', icone);
+  ajouter('manifest', 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(manifest)));
+  const theme = document.createElement('meta');
+  theme.name = 'theme-color';
+  theme.content = '#2563eb';
+  document.head.appendChild(theme);
+})();
+</script>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--text:#1d2129;--muted:#6b7280;--accent:#2563eb;--border:#e3e6ea;--danger:#dc2626;--ok:#15803d}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0f1115;--card:#181b22;--text:#e8eaf0;--muted:#9aa3b2;--accent:#60a5fa;--border:#2a2f3a;--danger:#f87171;--ok:#4ade80}}
+:root[data-theme="dark"]{--bg:#0f1115;--card:#181b22;--text:#e8eaf0;--muted:#9aa3b2;--accent:#60a5fa;--border:#2a2f3a;--danger:#f87171;--ok:#4ade80}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.4}
+header{padding:16px 16px 0;max-width:960px;margin:auto}
+h1{font-size:20px;margin:0 0 12px}
+h2{font-size:16px;margin:0 0 12px}
+nav{display:flex;gap:6px;border-bottom:1px solid var(--border);overflow-x:auto}
+nav button{background:none;border:0;padding:10px 12px;color:var(--muted);font:inherit;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+nav button.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+main{max-width:960px;margin:auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+input,select,textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:9px 10px;width:100%}
+.check{flex-direction:row;align-items:center;gap:8px;color:var(--text);font-size:14px;padding-top:20px}
+.check input{width:auto}
+button.primary{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;margin-top:12px}
+button.del{background:none;border:1px solid var(--border);color:var(--danger);border-radius:6px;padding:4px 8px;font:inherit;font-size:13px;cursor:pointer}
+.kpis{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px}
+.kpi .v{font-size:22px;font-weight:700;margin-top:4px}
+.kpi .l{color:var(--muted);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--border)}
+th{color:var(--muted);font-weight:600;font-size:13px}
+td.n,th.n{text-align:right;white-space:nowrap}
+.wrap{overflow-x:auto}
+.muted{color:var(--muted)}
+.empty{color:var(--muted);text-align:center;padding:20px}
+.badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--border)}
+.ok{color:var(--ok)}
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.filters label{min-width:160px}
+@media print{
+ nav,.noprint,form,.del{display:none!important}
+ body{background:#fff;color:#000}
+ .card,.kpi{border:1px solid #ccc;background:#fff;break-inside:avoid}
+ main{padding:0}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titre">Bilan journées et dépenses</h1>
+  <div class="card noprint" style="padding:12px">
+    <label>Nom de l'entreprise<input type="text" id="nomEnt" placeholder="Ex. Dupont SARL" maxlength="120"></label>
+  </div>
+  <nav class="noprint">
+    <button data-tab="jours" class="on">Journées</button>
+    <button data-tab="depenses">Dépenses</button>
+    <button data-tab="bilan">Bilan</button>
+  </nav>
+</header>
+
+<main>
+  <!-- JOURNÉES -->
+  <section id="tab-jours">
+    <form class="card noprint" id="formJour">
+      <h2>Saisir une journée</h2>
+      <div class="grid">
+        <label>Date<input type="date" name="date" required></label>
+        <label>Employé<input type="text" name="emp" list="empList" required placeholder="Nom Prénom"></label>
+        <label>Type
+          <select name="type">
+            <option value="travail">Journée travaillée</option>
+            <option value="demi">Demi-journée</option>
+            <option value="conge">Congé</option>
+            <option value="maladie">Arrêt maladie</option>
+            <option value="absence">Absence</option>
+          </select>
+        </label>
+        <label>Heures travaillées<input type="number" name="hours" step="0.25" min="0" max="24" value="8"></label>
+        <label>Client / projet<input type="text" name="projet" placeholder="Optionnel"></label>
+        <label>Note<input type="text" name="note" placeholder="Optionnel"></label>
+      </div>
+      <button class="primary" type="submit">Ajouter la journée</button>
+    </form>
+    <div class="card">
+      <h2>Journées enregistrées</h2>
+      <div class="wrap" id="listJours"></div>
+    </div>
+  </section>
+
+  <!-- DÉPENSES -->
+  <section id="tab-depenses" hidden>
+    <form class="card noprint" id="formDep">
+      <h2>Saisir une dépense</h2>
+      <div class="grid">
+        <label>Date<input type="date" name="date" required></label>
+        <label>Employé<input type="text" name="emp" list="empList" required placeholder="Nom Prénom"></label>
+        <label>Catégorie
+          <select name="cat" id="catSel"></select>
+        </label>
+        <label>Description<input type="text" name="desc" required placeholder="Ex. train Paris-Lyon"></label>
+        <label>Montant TTC (€)<input type="number" name="ttc" step="0.01" min="0" required></label>
+        <label>TVA
+          <select name="tva">
+            <option value="20">20 %</option>
+            <option value="10">10 %</option>
+            <option value="5.5">5,5 %</option>
+            <option value="0">0 %</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" name="justif" checked> Justificatif fourni</label>
+      </div>
+      <button class="primary" type="submit">Ajouter la dépense</button>
+    </form>
+    <div class="card">
+      <h2>Dépenses enregistrées</h2>
+      <div class="wrap" id="listDep"></div>
+    </div>
+  </section>
+
+  <!-- BILAN -->
+  <section id="tab-bilan" hidden>
+    <div class="filters noprint">
+      <label>Mois<input type="month" id="fMois"></label>
+      <label>Employé<select id="fEmp"></select></label>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="card">
+      <h2>Par employé</h2>
+      <div class="wrap" id="bilanEmp"></div>
+    </div>
+    <div class="card">
+      <h2>Dépenses par catégorie</h2>
+      <div class="wrap" id="bilanCat"></div>
+    </div>
+    <div class="card noprint">
+      <p class="muted" style="margin:0 0 10px">Pour enregistrer ce bilan : menu Export → PDF, ou utilisez le bouton ci-dessous.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="primary" style="margin-top:0" onclick="window.print()">Imprimer / PDF</button>
+        <button class="primary" style="margin-top:0;background:var(--card);color:var(--accent);border:1px solid var(--accent)" onclick="exporterCsv()">Exporter toutes les données (CSV)</button>
+        <button class="primary" style="margin-top:0;background:var(--card);color:var(--accent);border:1px solid var(--accent)" onclick="telechargerAppli()">Télécharger l'application (HTML)</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<datalist id="empList"></datalist>
+
+<script>
+const KEY = 'bilan-entreprise-v1';
+let db = { days: [], expenses: [] };
+let memoryOnly = false;
+try { const s = localStorage.getItem(KEY); if (s) db = JSON.parse(s); } catch (e) { memoryOnly = true; }
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { memoryOnly = true; } }
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur = n => (Math.round(n * 100) / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+const num = n => (Math.round(n * 100) / 100).toLocaleString('fr-FR');
+const dateFr = d => { const [y, m, j] = d.split('-'); return `${j}/${m}/${y}`; };
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+const TYPES = {
+  travail: { label: 'Journée travaillée', jours: 1 },
+  demi:    { label: 'Demi-journée', jours: 0.5 },
+  conge:   { label: 'Congé', jours: 0 },
+  maladie: { label: 'Arrêt maladie', jours: 0 },
+  absence: { label: 'Absence', jours: 0 }
+};
+const CATS = ['Transport', 'Repas', 'Hébergement', 'Fournitures', 'Téléphone / Internet', 'Formation', 'Autre'];
+
+// Initialisation des dates et listes
+const todayStr = new Date().toISOString().slice(0, 10);
+document.querySelectorAll('input[type="date"]').forEach(i => i.value = todayStr);
+$('#fMois').value = todayStr.slice(0, 7);
+$('#catSel').innerHTML = CATS.map(c => `<option>${esc(c)}</option>`).join('');
+
+function employees() {
+  return [...new Set([...db.days, ...db.expenses].map(x => x.emp.trim()).filter(Boolean))].sort();
+}
+function refreshEmployees() {
+  const list = employees();
+  $('#empList').innerHTML = list.map(e => `<option value="${esc(e)}">`).join('');
+  const cur = $('#fEmp').value;
+  $('#fEmp').innerHTML = '<option value="">Tous les employés</option>' +
+    list.map(e => `<option ${e === cur ? 'selected' : ''}>${esc(e)}</option>`).join('');
+}
+
+// Onglets
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  ['jours', 'depenses', 'bilan'].forEach(t => $('#tab-' + t).hidden = t !== b.dataset.tab);
+  if (b.dataset.tab === 'bilan') renderBilan();
+}));
+
+// Ajout
+$('#formJour').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  db.days.push({
+    id: uid(), date: f.get('date'), emp: f.get('emp').trim(), type: f.get('type'),
+    hours: parseFloat(f.get('hours')) || 0, projet: f.get('projet').trim(), note: f.get('note').trim()
+  });
+  save(); e.target.reset(); e.target.date.value = todayStr; e.target.hours.value = 8;
+  refreshAll();
+});
+
+$('#formDep').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  db.expenses.push({
+    id: uid(), date: f.get('date'), emp: f.get('emp').trim(), cat: f.get('cat'),
+    desc: f.get('desc').trim(), ttc: parseFloat(f.get('ttc')) || 0,
+    tva: parseFloat(f.get('tva')) || 0, justif: f.get('justif') === 'on'
+  });
+  save(); e.target.reset(); e.target.date.value = todayStr; e.target.justif.checked = true;
+  refreshAll();
+});
+
+// Suppression avec double clic de confirmation
+document.addEventListener('click', e => {
+  const b = e.target.closest('button.del');
+  if (!b) return;
+  if (!b.dataset.sure) {
+    b.dataset.sure = '1'; b.textContent = 'Confirmer ?';
+    setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Supprimer'; }, 3000);
+    return;
+  }
+  const [kind, id] = b.dataset.id.split(':');
+  if (kind === 'day') db.days = db.days.filter(x => x.id !== id);
+  else db.expenses = db.expenses.filter(x => x.id !== id);
+  save(); refreshAll();
+});
+
+function renderLists() {
+  const days = [...db.days].sort((a, b) => b.date.localeCompare(a.date));
+  const exps = [...db.expenses].sort((a, b) => b.date.localeCompare(a.date));
+  $('#listJours').innerHTML = days.length ? `<table><thead><tr>
+    <th>Date</th><th>Employé</th><th>Type</th><th class="n">Heures</th><th>Projet</th><th></th></tr></thead><tbody>` +
+    days.map(d => `<tr><td>${dateFr(d.date)}</td><td>${esc(d.emp)}</td><td>${TYPES[d.type].label}</td>
+      <td class="n">${d.type === 'travail' || d.type === 'demi' ? num(d.hours) + ' h' : '–'}</td>
+      <td>${esc(d.projet)}${d.note ? `<div class="muted">${esc(d.note)}</div>` : ''}</td>
+      <td><button class="del" data-id="day:${d.id}">Supprimer</button></td></tr>`).join('') +
+    `</tbody></table>` : '<div class="empty">Aucune journée saisie.</div>';
+
+  $('#listDep').innerHTML = exps.length ? `<table><thead><tr>
+    <th>Date</th><th>Employé</th><th>Catégorie</th><th>Description</th><th class="n">TTC</th><th></th></tr></thead><tbody>` +
+    exps.map(x => `<tr><td>${dateFr(x.date)}</td><td>${esc(x.emp)}</td><td>${esc(x.cat)}</td>
+      <td>${esc(x.desc)} ${x.justif ? '' : '<span class="badge">sans justificatif</span>'}</td>
+      <td class="n">${eur(x.ttc)}</td>
+      <td><button class="del" data-id="exp:${x.id}">Supprimer</button></td></tr>`).join('') +
+    `</tbody></table>` : '<div class="empty">Aucune dépense saisie.</div>';
+}
+
+// Bilan
+function filtered() {
+  const mois = $('#fMois').value;
+  const emp = $('#fEmp').value;
+  const ok = x => (!mois || x.date.startsWith(mois)) && (!emp || x.emp === emp);
+  return { days: db.days.filter(ok), exps: db.expenses.filter(ok) };
+}
+
+function renderBilan() {
+  const { days, exps } = filtered();
+  const joursTrav = days.reduce((s, d) => s + TYPES[d.type].jours, 0);
+  const heures = days.filter(d => d.type === 'travail' || d.type === 'demi').reduce((s, d) => s + d.hours, 0);
+  const totTTC = exps.reduce((s, x) => s + x.ttc, 0);
+  const totTVA = exps.reduce((s, x) => s + x.ttc - x.ttc / (1 + x.tva / 100), 0);
+  const sansJustif = exps.filter(x => !x.justif).length;
+  const absences = days.filter(d => TYPES[d.type].jours === 0).length;
+
+  $('#kpis').innerHTML = [
+    ['Jours travaillés', num(joursTrav)],
+    ['Heures travaillées', num(heures) + ' h'],
+    ['Dépenses TTC', eur(totTTC)],
+    ['dont TVA', eur(totTVA)],
+    ['Absences / congés', absences],
+    ['Sans justificatif', sansJustif]
+  ].map(([l, v]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
+
+  const names = [...new Set([...days.map(d => d.emp), ...exps.map(x => x.emp)])].sort();
+  $('#bilanEmp').innerHTML = names.length ? `<table><thead><tr>
+    <th>Employé</th><th class="n">Jours</th><th class="n">Heures</th><th class="n">Absences</th><th class="n">Dépenses TTC</th></tr></thead><tbody>` +
+    names.map(n => {
+      const dd = days.filter(d => d.emp === n), ee = exps.filter(x => x.emp === n);
+      return `<tr><td>${esc(n)}</td>
+        <td class="n">${num(dd.reduce((s, d) => s + TYPES[d.type].jours, 0))}</td>
+        <td class="n">${num(dd.filter(d => d.type === 'travail' || d.type === 'demi').reduce((s, d) => s + d.hours, 0))} h</td>
+        <td class="n">${dd.filter(d => TYPES[d.type].jours === 0).length}</td>
+        <td class="n">${eur(ee.reduce((s, x) => s + x.ttc, 0))}</td></tr>`;
+    }).join('') + `</tbody></table>` : '<div class="empty">Aucune donnée sur cette période.</div>';
+
+  $('#bilanCat').innerHTML = exps.length ? `<table><thead><tr>
+    <th>Catégorie</th><th class="n">Nombre</th><th class="n">Montant TTC</th><th class="n">Part</th></tr></thead><tbody>` +
+    CATS.map(c => {
+      const ee = exps.filter(x => x.cat === c);
+      if (!ee.length) return '';
+      const t = ee.reduce((s, x) => s + x.ttc, 0);
+      return `<tr><td>${esc(c)}</td><td class="n">${ee.length}</td><td class="n">${eur(t)}</td>
+        <td class="n">${totTTC ? num(t / totTTC * 100) : 0} %</td></tr>`;
+    }).join('') + `</tbody></table>` : '<div class="empty">Aucune dépense sur cette période.</div>';
+}
+
+function refreshAll() {
+  refreshEmployees();
+  renderLists();
+  if (!$('#tab-bilan').hidden) renderBilan();
+}
+$('#fMois').addEventListener('change', renderBilan);
+$('#fEmp').addEventListener('change', renderBilan);
+
+// Nom de l'entreprise
+const nomEnt = $('#nomEnt');
+function majTitre() { $('#titre').textContent = db.company ? 'Bilan – ' + db.company : 'Bilan journées et dépenses'; }
+nomEnt.value = db.company || '';
+majTitre();
+nomEnt.addEventListener('input', () => {
+  db.company = nomEnt.value.trim();
+  majTitre(); save();
+});
+
+// Téléchargements
+let downloads = null;
+try {
+  if (window.claude) claude.use('downloads').then(d => downloads = d).catch(() => {});
+} catch (e) {}
+
+async function telecharger(nom, texte, type) {
+  if (downloads) {
+    try { await downloads.save({ filename: nom, data: texte }); return; } catch (e) {}
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([texte], { type }));
+  a.download = nom;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+function csvCell(v) { return '"' + String(v ?? '').replace(/"/g, '""') + '"'; }
+
+function exporterCsv() {
+  const lignes = [['Type', 'Date', 'Employé', 'Type / catégorie', 'Description / projet', 'Heures', 'Montant TTC', 'TVA %', 'Justificatif', 'Note']
+    .map(csvCell).join(';')];
+  db.days.forEach(d => lignes.push(['Journée', d.date, d.emp, TYPES[d.type].label, d.projet, d.hours, '', '', '', d.note]
+    .map(csvCell).join(';')));
+  db.expenses.forEach(x => lignes.push(['Dépense', x.date, x.emp, x.cat, x.desc, '', x.ttc.toFixed(2).replace('.', ','), x.tva, x.justif ? 'Oui' : 'Non', '']
+    .map(csvCell).join(';')));
+  const base = (db.company || 'entreprise').replace(/[^\w-]+/g, '_');
+  telecharger(base + '_bilan.csv', '\uFEFF' + lignes.join('\r\n'), 'text/csv;charset=utf-8');
+}
+
+function telechargerAppli() {
+  telecharger('bilan-entreprise.html', '<!DOCTYPE html>\n' + document.documentElement.outerHTML, 'text/html;charset=utf-8');
+}
+
+refreshAll();
+</script>
+</body>
+</html>
